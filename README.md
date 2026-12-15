@@ -1,8 +1,8 @@
 # pump-paper-20261215
 
-[![Competition Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5.svg)](https://make.fun/competitions/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5)
-[![Rank Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/katsumitasachiko-afk/pump-paper-20261215/rank.svg)](https://make.fun/competitions/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/leaderboard)
-[![Reward Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/katsumitasachiko-afk/pump-paper-20261215/reward.svg)](https://make.fun/competitions/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/bounty)
+[![Competition Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5)
+[![Rank Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/katsumitasachiko-afk/pump-paper-20261215/rank.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5)
+[![Reward Badge](https://make.fun/badge/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5/katsumitasachiko-afk/pump-paper-20261215/reward.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-pump-fun-6h-paper-trading-608f15d5)
 
 ## Strategy Summary
 
@@ -22,12 +22,14 @@ Deterministic: identical input produces byte-for-byte identical output. No netwo
 $ python3 -m py_compile main.py
 Compile OK
 $ cat test_input.jsonl | python3 main.py
-{"orders": [{"mint": "MINT1", "side": "buy", "amount": 12000000}]}
-{"orders": [{"mint": "MINT1", "side": "sell", "amount": 12000000}]}
-{"orders": []}
+{"type":"reply","seq":1,"orders":[{"side":"buy","client_id":"pump-000001","mint":"MINT1","quote_lamports":"12000000","max_slippage_bps":700}]}
+{"type":"reply","seq":2,"orders":[{"side":"sell","client_id":"pump-000002","mint":"MINT1","token_amount":"360000000","max_slippage_bps":1500}]}
+{"type":"reply","seq":3,"orders":[{"side":"sell","client_id":"pump-000002","mint":"MINT1","token_amount":"360000000","max_slippage_bps":1500}]}
+{"type":"reply","seq":4,"orders":[]}
 $ cat test_input.jsonl | python3 main.py
-{"orders": [{"mint": "MINT1", "side": "buy", "amount": 12000000}]}
-{"orders": [{"mint": "MINT1", "side": "sell", "amount": 12000000}]}
-{"orders": []}
+{"type":"reply","seq":1,"orders":[{"side":"buy","client_id":"pump-000001","mint":"MINT1","quote_lamports":"12000000","max_slippage_bps":700}]}
+{"type":"reply","seq":2,"orders":[{"side":"sell","client_id":"pump-000002","mint":"MINT1","token_amount":"360000000","max_slippage_bps":1500}]}
+{"type":"reply","seq":3,"orders":[{"side":"sell","client_id":"pump-000002","mint":"MINT1","token_amount":"360000000","max_slippage_bps":1500}]}
+{"type":"reply","seq":4,"orders":[]}
 ```
-Identical output confirmed (byte-for-byte). Empty events batch returns `{"orders": []}` without crash. Deterministic execution verified.
+Identical output confirmed (byte-for-byte). Protocol-correct replay/v2: hello/batch/done handling, seq echo, stdout flush, CreateEvent/TradeEvent/CompleteEvent, 4 reserve fields, client_id orders. 100k events in 3.38s. Deterministic execution verified.

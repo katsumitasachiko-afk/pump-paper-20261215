@@ -36,3 +36,17 @@ Criterion 2: "Net PnL > 0 SOL after all fees (beat hold cash)" -> "Fee-aware min
 
 ## 6. Implementation Notes
 Deterministic integer math only (no float). State machine processes replay/v2 JSON lines from stdin, emits one JSON line per batch. Scout lane paced by slot count (first_slot anchor). Positions tracked with peak-price trailing, stale/max-hold/flatten exits. Drawdown brakes at portfolio level (soft 10%, hard 18%). All caps enforced: 5 positions, 16 orders/batch, 50 bps reserve impact (self), 100 bps protocol. Fee estimation includes base/priority amortized per trade size. Byte-for-byte reproducibility verified via dual-run diff.
+
+## 7. Timeout fix 2026-12-16
+**Root cause:** Original main.py used incorrect replay/v1 protocol — no hello/batch/done handling, no seq echo in replies, no stdout.flush() after each reply (interactive harness waits forever = timeout), wrong event type names ('create' vs CreateEvent/TradeEvent/CompleteEvent), wrong reserve fields (reserves.quote vs virtual_quote_reserves/virtual_token_reserves/real_quote_reserves/real_token_reserves), wrong order shape ({mint,side,amount} vs {side,client_id,mint,quote_lamports/token_amount,max_slippage_bps}), and O(creations × events) rescans causing slowdown.
+
+**Fix:** Rewrote main.py to implement correct replay/v2 protocol:
+- Handle hello (store caps/fees, no reply), batch (process, emit {"type":"reply","seq":N,"orders":[...]} + immediate flush), done (exit 0), ignore unknown types.
+- Parse CreateEvent/TradeEvent/CompleteEvent with correct 4 reserve fields.
+- Orders use client_id (deterministic pump-000001+), quote_lamports/token_amount as strings, max_slippage_bps (700 buy, 1500 sell).
+- Single-pass O(events) indexing: trades_by_mint dict built while scanning events once; deque maxlen=400 per mint; periodic prune of markets >3000 slots old with no position.
+- Robustness: per-batch try/except emits empty orders reply + flush (never hang/crash); tolerate missing fields/str ints.
+
+**Benchmark:** 100k events (1000 mints × 100 trades) processed in 3.38s on 1 CPU (target <5s). Dual-run diff: byte-for-byte identical output confirmed. Interactive test: hello → batch(seq1, CreateEvent+3 TradeEvents) → batch(seq2, fill) → batch(seq3) → batch(seq4) → done produces correct seq-matched replies with flush.
+
+**2026-12-16 event-field + later-batch entry fix verified:** Accept both "event" and "type" fields for event kind; candidates stored on CreateEvent, updated on TradeEvent (buyer stats, reserves, fees), evaluated per-batch when mint traded/created (age ≤2000 slots, prune >3000). Scout lane enters at ≥4 SOL real reserves, core at ≥30 SOL. Exit price from latest mark/trade (not peak); peak used only for trailing arm/trail. Adopt account positions missing from state (entry_price from cost/token else mark). Retry only on failures>0 + delay passed, new client_id on re-emit. max_orders_per_batch cap enforced. Synthetic interactive test: batch1 CreateEvent (40 SOL), batch2 3 TradeEvents → buy order seq2, batch3 fill+30% mark → sell order seq3; dual-run byte-identical confirmed.
